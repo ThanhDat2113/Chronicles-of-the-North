@@ -93,9 +93,15 @@ public class EncounterSignalReceiver : MonoBehaviour, INotificationReceiver
         // 8. Nếu còn vòng tiếp → Resume timeline
         //    Nếu là vòng cuối → Stop timeline để OnTimelineStopped fire
         if (currentRound < totalParryRounds)
+        {
+            Debug.Log($"[SignalReceiver] Round {currentRound}/{totalParryRounds} done, resuming timeline");
             director.Resume();
+        }
         else
+        {
+            Debug.Log($"[SignalReceiver] All rounds done, stopping director");
             director.Stop(); // → trigger EncounterTimelineController.OnTimelineStopped
+        }
     }
 
     public void ResetRounds()

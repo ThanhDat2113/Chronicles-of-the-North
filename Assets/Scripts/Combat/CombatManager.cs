@@ -98,11 +98,24 @@ public class CombatManager : MonoBehaviour
         stateMachine.TransitionTo(CombatPhase.EnemyPlan);
     }
 
-    // Overload tiện dụng cho CombatTestUI
     public void StartCombat(
         List<(CharacterData data, int level, int gridSlot)> playerSetup,
         List<(CharacterData data, int level, int gridSlot)> enemySetup)
     {
+        Debug.Log($"[CombatManager] StartCombat overload called");
+        Debug.Log($"  Players: {playerSetup.Count} units");
+        for (int i = 0; i < playerSetup.Count; i++)
+        {
+            var (data, level, gridSlot) = playerSetup[i];
+            Debug.Log($"    [{i}] {data.characterName} lvl{level} slot{gridSlot}");
+        }
+        Debug.Log($"  Enemies: {enemySetup.Count} units");
+        for (int i = 0; i < enemySetup.Count; i++)
+        {
+            var (data, level, gridSlot) = enemySetup[i];
+            Debug.Log($"    [{i}] {data.characterName} lvl{level} slot{gridSlot}");
+        }
+
         var formation = new FormationData
         {
             slots = playerSetup.ConvertAll(p => new FormationSlot
@@ -134,6 +147,9 @@ public class CombatManager : MonoBehaviour
 
     private void SpawnSide(List<CombatUnit> units, Transform[] gridSlots)
     {
+        string side = (units == PlayerUnits) ? "PLAYER" : "ENEMY";
+        Debug.Log($"[CombatManager.SpawnSide] {side}: {units.Count} units, gridSlots available: {(gridSlots != null ? gridSlots.Length : 0)}");
+        
         foreach (var unit in units)
         {
             var prefab = unit.Data.prefab;
@@ -145,15 +161,18 @@ public class CombatManager : MonoBehaviour
             int slot = Mathf.Clamp(unit.GridSlot, 0, 8);
             if (gridSlots == null || slot >= gridSlots.Length || gridSlots[slot] == null)
             {
-                Debug.LogError($"[CombatManager] gridSlot {slot} của {unit.UnitName} không có Transform!");
+                Debug.LogError($"[CombatManager] gridSlot {slot} của {unit.UnitName} không có Transform! gridSlots length: {(gridSlots != null ? gridSlots.Length : 0)}");
                 continue;
             }
-            var go = Instantiate(prefab, gridSlots[slot].position, Quaternion.identity);
+            
+            Vector3 spawnPos = gridSlots[slot].position;
+            Debug.Log($"[Spawn] {side} {unit.UnitName} → slot{slot} (row{unit.GridRow}) at {spawnPos}");
+            
+            var go = Instantiate(prefab, spawnPos, Quaternion.identity);
             var view = go.GetComponent<UnitView>();
             if (view == null) { Debug.LogError($"Prefab {prefab.name} thiếu UnitView!"); continue; }
             view.Setup(unit);
             unitViews.Add(view);
-            Debug.Log($"[Spawn] {unit.UnitName} slot{slot} row{unit.GridRow}");
         }
     }
 
@@ -192,21 +211,15 @@ public class CombatManager : MonoBehaviour
 
             if (CombatStunFlag.StunPlayers)
             {
-                Debug.Log("[Combat] Player stun round 1 (Parry Fail)");
+                Debug.Log("[Combat] Player stunned! Enemies get free damage turn (no player actions)");
                 CombatStunFlag.Clear();
 
+                // Enemies get free attack — they plan normally
                 foreach (var enemy in EnemyUnits.Where(e => e.IsAlive))
                     enemyAI.PlanTurn(enemy, PlayerUnits);
 
-                foreach (var player in PlayerUnits.Where(p => p.IsAlive))
-                {
-                    var skill = player.IsSkillReady(0) ? player.Data.skills[0] : null;
-                    if (skill != null)
-                    {
-                        var targets = EnemyUnits.Where(e => e.IsAlive).Take(1).ToList();
-                        player.SelectSkill(skill, targets);
-                    }
-                }
+                // Players are stunned — they don't get to act
+                // (execution will happen with only enemy actions)
 
                 OnEnemyPlanDone?.Invoke();
                 stateMachine.TransitionTo(CombatPhase.RetargetCheck);

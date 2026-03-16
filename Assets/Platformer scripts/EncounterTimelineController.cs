@@ -3,41 +3,28 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Playables;
 
-/// <summary>
-/// Điều phối encounter dùng Timeline.
-/// Thay thế EncounterManager cũ cho enemy có cutscene riêng.
-///
-/// Setup trên MapEnemy:
-///   1. Thêm PlayableDirector → assign file .playable riêng của enemy này
-///   2. Thêm EncounterSignalReceiver → assign parryRingUI
-///   3. Thêm script này → assign director + signalReceiver
-///   4. Trong MapEnemy: thay vì gọi EncounterManager, gọi controller này
-/// </summary>
 public class EncounterTimelineController : MonoBehaviour
 {
     [Header("References")]
     public PlayableDirector director;
     public EncounterSignalReceiver signalReceiver;
 
-    [Header("Config — số lần parry trong timeline này")]
+    [Header("Config")]
     public int totalParryCount = 3;
 
-    // ── Events ────────────────────────────────────────────────
     public event System.Action<EncounterResult> OnEncounterComplete;
 
-    // ── Runtime ───────────────────────────────────────────────
     private int successCount = 0;
     private int parryCount = 0;
     private bool running = false;
 
-    // ─────────────────────────────────────────────────────────
     private void Awake()
     {
         if (signalReceiver != null)
             signalReceiver.OnParryResult += HandleParryResult;
 
         if (director != null)
-            director.stopped += OnTimelineStopped;
+            director.stopped += OnDirectorStopped;
     }
 
     private void OnDestroy()
@@ -46,15 +33,9 @@ public class EncounterTimelineController : MonoBehaviour
             signalReceiver.OnParryResult -= HandleParryResult;
 
         if (director != null)
-            director.stopped -= OnTimelineStopped;
+            director.stopped -= OnDirectorStopped;
     }
 
-    // ── Public API ────────────────────────────────────────────
-
-    /// <summary>
-    /// Gọi từ MapEnemy khi player chạm vào trigger zone.
-    /// Thay thế EncounterManager.StartEncounter()
-    /// </summary>
     public void StartEncounter(MapPlayerController player)
     {
         if (running) return;
@@ -64,27 +45,43 @@ public class EncounterTimelineController : MonoBehaviour
 
         player.Lock();
         signalReceiver.ResetRounds();
-
-        // Play timeline cutscene
         director.Play();
+        Debug.Log("[Timeline] ▶ Encounter started");
+        
+        // Backup: If director doesn't stop within 30 seconds, force complete
+        StartCoroutine(TimeoutCheck());
     }
 
-    // ── Nhận kết quả mỗi vòng parry ──────────────────────────
+    private IEnumerator TimeoutCheck()
+    {
+        yield return new WaitForSeconds(30f);
+        if (running)
+        {
+            Debug.LogWarning("[Timeline] ⚠️ Timeout: encounter still running after 30s, forcing completion");
+            OnDirectorStopped(director);
+        }
+    }
+
     private void HandleParryResult(bool success)
     {
         parryCount++;
         if (success) successCount++;
-
-        Debug.Log($"[Timeline] Parry {parryCount}/{totalParryCount}: {(success ? "SUCCESS" : "MISS")}");
+        Debug.Log($"[Timeline] Parry {parryCount}/{totalParryCount}: {(success ? "✓ SUCCESS" : "✗ MISS")}");
     }
 
-    // ── Timeline kết thúc ─────────────────────────────────────
-    private void OnTimelineStopped(PlayableDirector d)
+    private void OnDirectorStopped(PlayableDirector d)
     {
-        if (!running) return;
+        Debug.Log("[Timeline] ⏹ Director stopped, running=" + running);
+        
+        if (!running)
+        {
+            Debug.LogWarning("[Timeline] Not running, ignoring director stop");
+            return;
+        }
+
         running = false;
 
-        // Tính outcome dựa trên số lần thành công
+        // Calculate result
         EncounterOutcome outcome;
         if (successCount == 0)
             outcome = EncounterOutcome.ParryFail;
@@ -94,8 +91,28 @@ public class EncounterTimelineController : MonoBehaviour
             outcome = EncounterOutcome.ParrySuccess;
 
         var result = new EncounterResult { Outcome = outcome };
-        Debug.Log($"[Timeline] Encounter done: {outcome} ({successCount}/{totalParryCount})");
+        Debug.Log($"[Timeline] 🎯 Result: {outcome} ({successCount}/{totalParryCount} success)");
 
-        OnEncounterComplete?.Invoke(result);
+        // Fire event for MapEnemy
+        try
+        {
+            OnEncounterComplete?.Invoke(result);
+            Debug.Log("[Timeline] Event fired to subscribers");
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogError($"[Timeline] Exception in event: {ex}");
+        }
+
+        // Always call bridge directly as backup
+        Debug.Log("[Timeline] Calling bridge directly");
+        if (EncounterCombatBridge.Instance != null)
+        {
+            EncounterCombatBridge.Instance.ForceStartCombat(result);
+        }
+        else
+        {
+            Debug.LogError("[Timeline] ❌ Bridge is null!");
+        }
     }
 }

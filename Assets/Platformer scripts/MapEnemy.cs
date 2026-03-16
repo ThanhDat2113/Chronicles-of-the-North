@@ -36,8 +36,27 @@ public class MapEnemy : MonoBehaviour
         startPos = transform.position;
         sr = GetComponent<SpriteRenderer>();
 
+        // Try to find timelineController in inspector first
+        if (timelineController == null)
+        {
+            // Auto-find if not assigned
+            timelineController = GetComponent<EncounterTimelineController>();
+            if (timelineController != null)
+                Debug.Log("[MapEnemy] ✅ timelineController auto-found on same GameObject");
+            else
+                Debug.LogError("[MapEnemy] ❌ timelineController not found! Assign it in inspector or add component to GameObject");
+        }
+        else
+        {
+            Debug.Log("[MapEnemy] ✅ timelineController assigned in inspector");
+        }
+
+        // Subscribe to event if we found the controller
         if (timelineController != null)
+        {
             timelineController.OnEncounterComplete += OnEncounterComplete;
+            Debug.Log("[MapEnemy] ✅ Subscribed to OnEncounterComplete");
+        }
     }
 
     private void OnDestroy()
@@ -60,31 +79,76 @@ public class MapEnemy : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (defeated || triggered) return;
-        if (!other.CompareTag("Player")) return;
+        Debug.Log($"[MapEnemy.OnTriggerEnter2D] Collision with: {other.gameObject.name}, tag: {other.tag}");
+        
+        if (defeated || triggered) 
+        {
+            Debug.Log($"[MapEnemy] Trigger blocked: defeated={defeated}, triggered={triggered}");
+            return;
+        }
+        if (!other.CompareTag("Player"))
+        {
+            Debug.Log($"[MapEnemy] Not a Player tag");
+            return;
+        }
 
         var player = other.GetComponent<MapPlayerController>();
-        if (player == null) return;
+        if (player == null) 
+        {
+            Debug.LogWarning($"[MapEnemy] No MapPlayerController on {other.gameObject.name}");
+            return;
+        }
 
         triggered = true;
+        Debug.Log("[MapEnemy] 🚨 Encounter triggered!");
 
         // Chuẩn bị combat data cho bridge
         var playerSetup = MapEncounterTrigger.Instance?.BuildPlayerSetupPublic();
         var enemySetup = MapEncounterTrigger.Instance?.BuildEnemySetupPublic(enemyGroupData);
+        
         if (playerSetup != null && enemySetup != null)
+        {
+            Debug.Log($"[MapEnemy] Setup ready: {playerSetup.Count} players, {enemySetup.Count} enemies");
             EncounterCombatBridge.Instance?.PrepareEncounter(playerSetup, enemySetup);
+        }
+        else
+        {
+            Debug.LogWarning("[MapEnemy] ⚠️ playerSetup or enemySetup is null!");
+        }
 
-        // Bind player/enemy animator vào SignalReceiver nếu cần
-        // (hoặc đã bind sẵn trong prefab)
-
-        // Bắt đầu cutscene
-        timelineController?.StartEncounter(player);
+        // Show formation setup UI instead of immediately starting encounter
+        Debug.Log("[MapEnemy] Showing formation setup UI...");
+        var formationUI = FindObjectOfType<FormationSetupUI>();
+        if (formationUI != null && playerSetup != null)
+        {
+            formationUI.ShowFormationSetup(playerSetup, player, timelineController);
+            Debug.Log("[MapEnemy] ✅ Formation setup UI shown");
+        }
+        else
+        {
+            // Fallback: start encounter immediately if no UI found
+            Debug.LogWarning("[MapEnemy] ⚠️ FormationSetupUI not found, starting encounter directly...");
+            if (timelineController != null)
+            {
+                timelineController.StartEncounter(player);
+                Debug.Log("[MapEnemy] ✅ StartEncounter called (fallback)");
+            }
+        }
     }
 
     private void OnEncounterComplete(EncounterResult result)
     {
-        // Bridge tự StartCombat
-        EncounterCombatBridge.Instance?.ForceStartCombat(result);
+        Debug.Log($"[MapEnemy] OnEncounterComplete: {result.Outcome}");
+
+        // Pass to bridge to handle combat transition
+        if (EncounterCombatBridge.Instance != null)
+        {
+            EncounterCombatBridge.Instance.ForceStartCombat(result);
+        }
+        else
+        {
+            Debug.LogError("[MapEnemy] EncounterCombatBridge.Instance is NULL!");
+        }
     }
 
     public void MarkDefeated()

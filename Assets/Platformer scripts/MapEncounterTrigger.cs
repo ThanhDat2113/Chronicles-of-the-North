@@ -49,10 +49,27 @@ public class MapEncounterTrigger : MonoBehaviour
     public List<(CharacterData, int, int)> BuildPlayerSetupPublic()
     {
         var list = new List<(CharacterData, int, int)>();
-        if (playerFormation == null) return list;
+        if (playerFormation == null || playerFormation.slots == null || playerFormation.slots.Length == 0) 
+            return list;
+        
+        // Auto-assign slots 0,1,2,3,4 to each character in order
+        int slotIndex = 0;
         foreach (var s in playerFormation.slots)
-            if (s.data != null) list.Add((s.data, s.level, s.gridSlot));
+        {
+            if (s?.data == null) continue;
+            list.Add((s.data, s.level, slotIndex));
+            slotIndex++;
+        }
         return list;
+    }
+
+    public void UpdatePlayerFormation(List<(CharacterData, int, int)> newFormation)
+    {
+        Debug.Log($"[MapEncounterTrigger] Updating formation from UI: {newFormation.Count} characters");
+        if (EncounterCombatBridge.Instance != null)
+        {
+            EncounterCombatBridge.Instance.PrepareEncounter(newFormation, null); // Will keep existing enemies
+        }
     }
 
     public List<(CharacterData, int, int)> BuildEnemySetupPublic(EnemyGroupData group)

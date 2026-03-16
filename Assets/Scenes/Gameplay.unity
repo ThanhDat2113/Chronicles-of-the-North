@@ -483,6 +483,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CombatSceneInitializer
   returnDelay: 1.5
+  formationEditor: {fileID: 0}
 --- !u!1 &306890154
 GameObject:
   m_ObjectHideFlags: 0
@@ -888,6 +889,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!223 &902879743 stripped
+Canvas:
+  m_CorrespondingSourceObject: {fileID: 2301586701958739763, guid: 32c672d11d76a2941a88a82017ce9826, type: 3}
+  m_PrefabInstance: {fileID: 1157877222}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &932538501
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1414,6 +1420,55 @@ Transform:
   m_Children: []
   m_Father: {fileID: 554381233}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1669245768
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1669245770}
+  - component: {fileID: 1669245769}
+  m_Layer: 0
+  m_Name: PreBattleFormationEditor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1669245769
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1669245768}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a5875959d2dec944ac15bcff17eac67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PreBattleFormationEditor
+  startBattleButton: {fileID: 2113313315}
+  uiCanvas: {fileID: 902879743}
+  battlefieldRoot: {fileID: 1082838707}
+  dragPlaneY: 5
+  gridSlotSize: 1
+--- !u!4 &1669245770
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1669245768}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 882.2076, y: 499.8548, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1680388724
 GameObject:
   m_ObjectHideFlags: 0
@@ -1595,6 +1650,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1042308849}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2113313315 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2255658010467629432, guid: 32c672d11d76a2941a88a82017ce9826, type: 3}
+  m_PrefabInstance: {fileID: 1157877222}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1609,3 +1675,4 @@ SceneRoots:
   - {fileID: 232341447}
   - {fileID: 1743047150}
   - {fileID: 1189491162}
+  - {fileID: 1669245770}

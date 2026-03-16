@@ -346,6 +346,10 @@ public class CombatPlanningUI : MonoBehaviour
             return;
         }
 
+        // Make containers visible
+        leftSkillContainer.gameObject.SetActive(true);
+        rightSkillContainer.gameObject.SetActive(true);
+
         // World → screen → canvas local
         Vector2 screenPos = mainCam.WorldToScreenPoint(view.transform.position);
         Camera canvasCam = planningCanvas.renderMode == RenderMode.ScreenSpaceOverlay
@@ -429,6 +433,10 @@ public class CombatPlanningUI : MonoBehaviour
             if (go != null) Destroy(go);
         activeSkillButtons.Clear();
         activeUnit = null;
+
+        // Hide skill wheel containers
+        if (leftSkillContainer != null) leftSkillContainer.gameObject.SetActive(false);
+        if (rightSkillContainer != null) rightSkillContainer.gameObject.SetActive(false);
 
         if (!isChoosingTarget)
             SetInstruction("Nhấn vào nhân vật để chọn skill");

@@ -8,7 +8,7 @@ public class CombatCameraManager : MonoBehaviour
 
     [Header("Default State")]
     [Tooltip("Default camera size — chỉnh nhỏ lại ở đây")]
-    public float defaultOrthoSize = 7f;
+    public float defaultOrthoSize = 12f;
     public Vector3 defaultPosition = Vector3.zero;
     public float cameraHeight = 8f;
 
@@ -31,10 +31,10 @@ public class CombatCameraManager : MonoBehaviour
     public float finalHitShakeDuration = 0.45f;
 
     [Header("Auto Fit")]
-    [Tooltip("Buffer % khi auto fit — 1.3 = thêm 30% xung quanh units")]
-    public float autoFitBuffer = 1.3f;
+    [Tooltip("Buffer % khi auto fit — 1.5 = thêm 50% xung quanh units")]
+    public float autoFitBuffer = 1.5f;
     [Tooltip("Min ortho size khi auto fit — để nhỏ lại nếu muốn zoom hơn")]
-    public float autoFitMinSize = 5f;
+    public float autoFitMinSize = 3.5f;
 
     private float currentOrthoSize;
     private Vector3 targetPosition;
@@ -56,8 +56,6 @@ public class CombatCameraManager : MonoBehaviour
 
         currentOrthoSize = defaultOrthoSize;
         mainCamera.orthographicSize = currentOrthoSize;
-        targetPosition = defaultPosition + new Vector3(0, 0, cameraHeight);
-        cameraTransform.position = targetPosition;
     }
 
     private void Start()
@@ -99,13 +97,11 @@ public class CombatCameraManager : MonoBehaviour
                 StopCoroutineIfRunning(zoomCoroutine);
                 StopCoroutineIfRunning(followCoroutine);
                 followTarget = null;
-                currentOrthoSize = defaultOrthoSize;
-                targetPosition = defaultPosition + new Vector3(0, 0, cameraHeight);
                 shakeOffset = Vector3.zero;
 
-                yield return new WaitForSeconds(0.2f);
+                // immediately fit all units
                 AutoFitUnitsInView();
-                Debug.Log("[CombatCamera] Entered PlayerPlan - Reset camera to view all units");
+                Debug.Log("[CombatCamera] Entered PlayerPlan - Framing all units");
             }
             lastPhase = current;
         }
@@ -183,7 +179,11 @@ public class CombatCameraManager : MonoBehaviour
     public void AutoFitUnitsInView()
     {
         var unitViews = FindObjectsOfType<UnitView>();
-        if (unitViews.Length == 0) return;
+        if (unitViews.Length == 0)
+        {
+            Debug.LogWarning("[CombatCamera] ❌ No UnitView found on scene! Characters might not be spawned yet.");
+            return;
+        }
 
         Vector3 min = unitViews[0].transform.position;
         Vector3 max = unitViews[0].transform.position;
@@ -213,7 +213,7 @@ public class CombatCameraManager : MonoBehaviour
         followTarget = null;
         shakeOffset = Vector3.zero;
 
-        Debug.Log($"[CombatCamera] Auto-fit: Size={fitSize:F2}, Center={center}, Units={unitViews.Length}");
+        Debug.Log($"[CombatCamera] ✅ Auto-fit: Size={fitSize:F2}, Center={center}, Units={unitViews.Length}");
     }
 
     public void ScamAdjustDistance(float factor)
@@ -296,7 +296,7 @@ public class CombatCameraManager : MonoBehaviour
     }
 
     // ── Event Handlers ────────────────────────────────────────
-    private void HandleCombatStarted() => Invoke(nameof(AutoFitUnitsInView), 0.2f);
+    private void HandleCombatStarted() => AutoFitUnitsInView();
 
     private void HandleClashResolved(ClashResult result)
     {

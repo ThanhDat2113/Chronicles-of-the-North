@@ -19,6 +19,24 @@ public class UnitView : MonoBehaviour
     private SkillData currentSkill;
     private CombatCameraManager cameraManager;
 
+    // ── In-Combat Drag & Long Press ───────────────────────────
+    [Header("In-Combat Drag (Planning Phase)")]
+    [SerializeField] private float longPressThreshold = 0.5f;  // 0.5 giây để kích hoạt drag
+    [SerializeField] private float dragPlaneY = 5f;
+    [SerializeField] private float snapDistance = 1.5f;
+
+    private Camera mainCamera;
+    private Collider unitCollider;
+    private Transform[] playerGridSlots;
+    private Transform[] enemyGridSlots;
+
+    private float pressDuration = 0f;
+    private bool isDragging = false;
+    private bool isLongPressed = false;
+    private Vector3 dragStartPos;
+
+    public event System.Action<CombatUnit> OnUnitClicked;  // Quick click event
+
     // ─────────────────────────────────────────────────────────
     public void Setup(CombatUnit unit)
     {
@@ -33,6 +51,16 @@ public class UnitView : MonoBehaviour
         // Find camera manager
         if (cameraManager == null)
             cameraManager = FindFirstObjectByType<CombatCameraManager>();
+
+        // Find collider + grid slots cho drag
+        if (unitCollider == null)
+            unitCollider = GetComponent<Collider>();
+
+        if (mainCamera == null)
+            mainCamera = Camera.main;
+
+        if (playerGridSlots == null || playerGridSlots.Length == 0)
+            FindGridSlots();
 
         // Lắng nghe events từ CombatUnit
         unit.OnDamageTaken += (dmg, hitIndex) => 
@@ -52,6 +80,26 @@ public class UnitView : MonoBehaviour
         {
             hitReceiver.OnHitFrame += ProcessHitAtFrame;
             hitReceiver.OnVFXFrame += ProcessVFXAtFrame;
+        }
+    }
+
+    private void FindGridSlots()
+    {
+        // Auto-find grid slots từ CombatManager
+        var combatManager = CombatManager.Instance;
+        if (combatManager != null)
+        {
+            playerGridSlots = combatManager.playerGridSlots;
+            enemyGridSlots = combatManager.enemyGridSlots;
+        }
+    }
+
+    private void Update()
+    {
+        // Handle long press + drag (chỉ hoạt động trong planning phase)
+        if (CombatManager.Instance?.CurrentPhase == CombatPhase.PlayerPlan)
+        {
+            HandleMouseInput();
         }
     }
 
@@ -197,6 +245,125 @@ public class UnitView : MonoBehaviour
             if (clip.name == clipName) return clip.length;
 
         return 0.5f;
+    }
+
+    // ── Long Press + Drag Logic ───────────────────────────────
+    private void HandleMouseInput()
+    {
+        if (unitCollider == null || mainCamera == null) return;
+
+        Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
+
+        // Mouse down: start tracking press
+        if (Input.GetMouseButtonDown(0))
+        {
+            if (Physics.Raycast(ray, out RaycastHit hit, 100f) && hit.collider == unitCollider)
+            {
+                pressDuration = 0f;
+                isLongPressed = false;
+                isDragging = false;
+                dragStartPos = transform.position;
+            }
+        }
+
+        // Mouse held: track press duration + drag
+        if (Input.GetMouseButton(0) && unitCollider != null)
+        {
+            bool isHoveringThis = Physics.Raycast(ray, out RaycastHit hit, 100f) && hit.collider == unitCollider;
+
+            if (isHoveringThis)
+            {
+                pressDuration += Time.deltaTime;
+
+                // Long press detected
+                if (!isLongPressed && pressDuration >= longPressThreshold)
+                {
+                    isLongPressed = true;
+                    isDragging = true;
+                    Debug.Log($"[UnitView] Long press on {LinkedUnit.UnitName} → drag mode activated");
+                }
+
+                // Do dragging
+                if (isDragging)
+                {
+                    DragUnit(ray);
+                }
+            }
+        }
+
+        // Mouse up: drop or quick click
+        if (Input.GetMouseButtonUp(0))
+        {
+            if (isDragging)
+            {
+                DropUnitToNearestSlot();
+                isDragging = false;
+                isLongPressed = false;
+            }
+            else if (!isLongPressed && pressDuration < longPressThreshold)
+            {
+                // Quick click → trigger skill selection
+                if (Physics.Raycast(ray, out RaycastHit hit, 100f) && hit.collider == unitCollider)
+                {
+                    Debug.Log($"[UnitView] Quick click on {LinkedUnit.UnitName}");
+                    OnUnitClicked?.Invoke(LinkedUnit);
+                }
+            }
+
+            pressDuration = 0f;
+        }
+    }
+
+    private void DragUnit(Ray ray)
+    {
+        // Plane tại dragPlaneY để tính position
+        Plane dragPlane = new Plane(Vector3.up, Vector3.zero + Vector3.up * dragPlaneY);
+        if (dragPlane.Raycast(ray, out float distance))
+        {
+            Vector3 targetPos = ray.origin + ray.direction * distance;
+            transform.position = targetPos;
+        }
+    }
+
+    private void DropUnitToNearestSlot()
+    {
+        var gridSlots = LinkedUnit.IsPlayer ? playerGridSlots : enemyGridSlots;
+
+        if (gridSlots == null || gridSlots.Length == 0)
+        {
+            Debug.LogWarning($"[UnitView] No grid slots found for {LinkedUnit.UnitName}");
+            return;
+        }
+
+        // Tìm slot gần nhất
+        float minDist = float.MaxValue;
+        int nearestSlot = -1;
+
+        for (int i = 0; i < gridSlots.Length; i++)
+        {
+            if (gridSlots[i] == null) continue;
+
+            float dist = Vector3.Distance(transform.position, gridSlots[i].position);
+            if (dist < minDist)
+            {
+                minDist = dist;
+                nearestSlot = i;
+            }
+        }
+
+        // Snap nếu đủ gần
+        if (nearestSlot >= 0 && minDist <= snapDistance)
+        {
+            transform.position = gridSlots[nearestSlot].position;
+            LinkedUnit.GridSlot = nearestSlot;
+            Debug.Log($"[UnitView] {LinkedUnit.UnitName} moved to slot {nearestSlot}");
+        }
+        else
+        {
+            // Quay lại vị trí cũ
+            transform.position = dragStartPos;
+            Debug.Log($"[UnitView] {LinkedUnit.UnitName} returned to original position");
+        }
     }
 
     // ── Hit Flash ─────────────────────────────────────────────
